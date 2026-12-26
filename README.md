@@ -29,6 +29,6 @@ names: ICICI Prudential, HDFC, Kotak, UTI, Axis, Mirae, Tata. Save both the late
 one before, then press "Refresh now".
 
 ## What it reads
-Google News search results (headlines only), one request every 3 seconds. Article pages are not opened.
+Google News search results (headlines only), one request every 12 seconds. Article pages are not opened.
 The robots.txt and terms-of-use check was dropped at the owner's request. If Google blocks a search,
 the tool stops and does not try to get around it.

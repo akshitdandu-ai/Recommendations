@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-GAP_SECONDS = 3
+GAP_SECONDS = 12  # Google refuses faster runs from shared servers
 SKIP_PUBLISHERS = ("trendlyne", "stockedge", "motilal oswal", "nseindia", "nse india")
 GENERAL = ["buy target price brokerage", "brokerage initiates coverage buy rating",
            "brokerage upgrades to buy target", "brokerage downgrades to sell target",
@@ -21,7 +21,9 @@ def searches(days):
     start = today.replace(day=1)
     end = today + dt.timedelta(days=1)
     while end > today - dt.timedelta(days=days):
-        for q in GENERAL + [f"{b} buy target" for b in BROKERS]:
+        queries = GENERAL + [f"{b} buy target" for b in BROKERS]
+        first = today.toordinal() * 9 % len(queries)  # a different start each day, if cut short
+        for q in queries[first:] + queries[:first]:
             yield f"{q} after:{start} before:{end}", end <= today  # True: month is over
         end, start = start, (start - dt.timedelta(days=1)).replace(day=1)
 
