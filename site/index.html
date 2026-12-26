@@ -1,59 +1,117 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Most-recommended Indian stocks</title><meta name="robots" content="noindex">
 <meta name="claude:search" content="A table of Indian stocks ranked by how many brokers have a published Buy call. Filter by period, search by name and open a stock to see each call with its article link.">
+<link rel="preconnect" href="https://api.fontshare.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-:root{--bg:#fff;--fg:#1d2126;--line:#dde1e6;--head:#f3f5f7;--link:#0b57d0;--warn:#fff6dc}
-@media(prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8eaed;--line:#34383e;--head:#22252a;--link:#8ab4f8;--warn:#3a321a}}
-body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;max-width:1150px;margin:20px auto;padding:0 14px}
-a{color:var(--link)} table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
-th{background:var(--head);font-size:13px} .wide{overflow-x:auto} .warn{background:var(--warn);padding:8px 12px;border-radius:6px}
-select,input,button{font:inherit;padding:5px 8px} .note{opacity:.7;font-size:13px}
+:root{color-scheme:dark;--bg:#0f111a;--card:#161a2b;--edge:rgba(255,255,255,.05);--gold:#d4af37;--up:#00d084;--down:#ff4757;--text:#e8eaf2;--muted:#8b93a7;--ease:cubic-bezier(.4,0,.2,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#2d3748 transparent}
+.scroll{overflow:auto;scrollbar-width:thin;scrollbar-color:#2d3748 transparent}
+body{background:var(--bg);color:var(--text);font:400 14px/1.5 Satoshi,system-ui,sans-serif}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)} .gold{color:var(--gold)} .muted{color:var(--muted)} .small{font-size:12px} b,strong,h1,h2,h3{font-weight:700}
+a{color:var(--gold);text-decoration:none} a:hover{text-decoration:underline}
+nav{position:sticky;top:0;z-index:5;height:80px;background:rgba(22,26,43,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--edge)}
+.wrap{max-width:1440px;margin:0 auto;padding:0 24px}
+nav .wrap{height:100%;display:flex;align-items:center;gap:32px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:17px;white-space:nowrap}
+.logo i{width:34px;height:34px;border-radius:9px;transform:rotate(3deg);background:linear-gradient(135deg,#d4af37,#f1c40f);color:#000;font-style:normal;display:grid;place-items:center}
+input,select{background:var(--bg);border:1px solid rgba(255,255,255,.08);color:var(--text);font:inherit;border-radius:999px;padding:8px 16px;outline:none}
+input:focus,select:focus,button:focus-visible{border-color:var(--gold);outline:1px solid var(--gold)}
+.side{display:flex;align-items:center;gap:16px;border-left:1px solid rgba(255,255,255,.1);padding-left:16px}
+.card{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:20px;position:relative}
+.lift,.btn,.gbtn{transition:transform .25s var(--ease),box-shadow .25s var(--ease),border-color .25s var(--ease)}
+.lift:hover,.btn:hover,.gbtn:hover:not(:disabled){transform:translateY(-4px);box-shadow:0 8px 24px rgba(212,175,55,.18);border-color:rgba(212,175,55,.35)}
+.gbtn{padding:9px 18px;white-space:nowrap;border:1px solid transparent;border-radius:10px;background:linear-gradient(90deg,#d4af37,#f1c40f);color:#000;font:700 14px Satoshi,system-ui,sans-serif;cursor:pointer}
+.gbtn:disabled{opacity:.6;cursor:default}
+.badge{display:inline-block;border-radius:4px;padding:2px 7px;font-size:12px;font-weight:700;background:color-mix(in srgb,currentColor 10%,transparent);width:max-content}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px}
+.flush{padding:0;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{background:rgba(255,255,255,.05);text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--muted);text-align:left;font-weight:500}
+th,td{padding:12px 10px;vertical-align:middle} th:first-child,td:first-child{padding-left:20px} th:last-child,td:last-child{padding-right:20px}
+td{border-top:1px solid var(--edge)} tbody tr:hover{background:rgba(255,255,255,.02)}
+.stock{display:flex;align-items:center;gap:10px;min-width:150px}
+.dot{flex:none;width:30px;height:30px;border-radius:50%;background:rgba(212,175,55,.12);color:var(--gold);display:grid;place-items:center;font-size:11px;font-weight:700}
+.btn{background:none;border:1px solid rgba(212,175,55,.5);color:var(--gold);border-radius:8px;padding:5px 12px;font:500 13px Satoshi,system-ui,sans-serif;cursor:pointer}
+.actions{white-space:nowrap;text-align:right}
+footer{margin-top:28px;border-top:1px solid var(--edge);font-size:11px;color:#64748b}
+footer .wrap{display:flex;flex-wrap:wrap;gap:20px;padding-top:14px;padding-bottom:18px;align-items:center}
+@media(max-width:700px){nav{height:auto;position:static}nav .wrap{flex-wrap:wrap;gap:12px;padding-top:14px;padding-bottom:14px}#q{margin-left:0!important;width:100%}.side{border:0;padding:0}}
+#status:empty{display:none} #status{margin-top:20px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<p class="warn"><strong>Counts of published broker calls, not investment advice.</strong></p>
-<h1>Most-recommended Indian stocks</h1>
-<p><select id="days"><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
-<option value="90" selected>Last 90 days</option><option value="180">Last 180 days</option></select>
-<input id="q" placeholder="Search stock name"> <button id="refresh">Refresh now</button></p>
-<p id="status" role="status"></p>
-<p class="note" id="made">Loading…</p><div id="out"></div>
+<nav><div class="wrap">
+  <div class="logo"><i>₹</i>Broker Calls</div>
+  <input id="q" style="margin-left:auto" type="search" placeholder="Search stock name" aria-label="Search stock name">
+  <div class="side"><select id="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+    <option value="90" selected>Last 90 days</option><option value="180">Last 180 days</option></select><button id="refresh" class="gbtn">Refresh now</button></div>
+</div></nav>
+<main class="wrap">
+  <p id="status" class="card" role="status"></p>
+  <p id="made" class="muted small" style="margin:20px 0 12px">Loading…</p>
+  <div class="card flush" id="out"></div>
+</main>
+<footer><div class="wrap"><strong>Counts of published broker calls, not investment advice.</strong></div></footer>
 <script>
 const $=id=>document.getElementById(id);
 const el=(tag,kids=[],props={})=>{const e=Object.assign(document.createElement(tag),props);e.append(...[].concat(kids));return e};
-const table=(heads,rows)=>el('div',el('table',[el('tr',heads.map(h=>el('th',h))),...rows.map(r=>el('tr',r.map(c=>el('td',c))))]),{className:'wide'});
+const span=(text,cls)=>el('span',text,{className:cls});
+const table=(heads,rows)=>el('div',el('table',[el('thead',el('tr',heads.map(h=>el('th',h)))),el('tbody',rows.map(r=>el('tr',r.map(c=>el('td',c)))))]),{className:'scroll'});
 const link=(text,url)=>el('a',text,{href:url,target:'_blank',rel:'noopener noreferrer'});
 const today=new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10);
 const age=d=>Math.round((Date.parse(today)-Date.parse(d))/864e5);
 const ago=d=>{const n=age(d);return n<=0?'today':n===1?'1 day ago':n+' days ago'};
 const rupees=v=>v?'₹'+v.toLocaleString('en-IN',{maximumFractionDigits:2}):'–';
+const tone=r=>r==='Buy'?'up':r==='Sell'?'down':'muted';
+const initials=s=>s.split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 let D,open=null;
-function view(){
-  const days=+$('days').value, q=$('q').value.trim().toLowerCase(), out=$('out');
-  const inside=D.calls.filter(c=>age(c[5])<=days);
-  const latest=new Map(inside.map(c=>[c[0]+'|'+c[1],c]));   // calls are oldest first
-  if(open){
-    const counted=new Set(latest.values()), f=D.funds[open];
-    out.replaceChildren(el('p',el('button','← Back to ranking',{onclick:()=>{open=null;view()}})),el('h2',open),
-      table(['Broker','Rating','Target','Article date','Age','Counted','Articles'],
-        inside.filter(c=>c[0]===open).reverse().map(c=>[c[1],c[2]+' “'+c[3]+'”',rupees(c[4]),c[5],ago(c[5]),
-          counted.has(c)?'yes':'no, newer call',c[6].map(l=>el('div',[link(l[0]||'article',l[2]),': '+l[1]]))])),
-      el('h3','Mutual funds'),el('p',D.fundNote,{className:'note'}),
-      f&&f[3].length?table(['Fund house','Scheme','% of portfolio','Change in shares'],f[3].map(s=>[s[0],s[1],s[2]+'%',s[3]])):el('p','No loaded equity scheme holds this stock.'));
-    return;
-  }
-  const rows=new Map();
+function show(stock){open=stock;view();$('out').scrollIntoView({block:'nearest'})}
+function ranked(inside){
+  const latest=new Map(inside.map(c=>[c[0]+'|'+c[1],c])), rows=new Map();   // calls are oldest first
   for(const c of latest.values()){
     const r=rows.get(c[0])||{s:c[0],Buy:0,Hold:0,Sell:0,hi:'',lo:'',t:[]}; rows.set(c[0],r); r[c[2]]++;
     if(c[2]==='Buy'){r.hi=r.hi>c[5]?r.hi:c[5];r.lo=r.lo&&r.lo<c[5]?r.lo:c[5];if(c[4])r.t.push(c[4])}
   }
-  let list=[...rows.values()].filter(r=>r.Buy||q).sort((a,b)=>b.Buy-a.Buy||b.hi.localeCompare(a.hi));
-  list.forEach((r,i)=>r.rank=r.Buy?i+1:'–');
-  if(q)list=list.filter(r=>r.s.toLowerCase().includes(q));
-  out.replaceChildren(list.length?table(['Rank','Stock','Brokers saying Buy','Hold / Sell','Latest Buy call','Oldest counted call','Average Buy target','Mutual funds'],
-    list.map(r=>{const f=D.funds[r.s];return [''+r.rank,el('a',r.s,{href:'#stock',onclick:e=>{e.preventDefault();open=r.s;view();scrollTo(0,0)}}),''+r.Buy,r.Hold+' / '+r.Sell,
-      r.hi?ago(r.hi):'–',r.lo?ago(r.lo):'–',rupees(r.t.length?r.t.reduce((a,b)=>a+b)/r.t.length:0),
-      f&&(f[0]||f[2])?`${f[0]} hold it, ${f[1]} added, ${f[2]} cut`:'–']})):el('p','No calls found.'),
-    el('p',D.fundNote,{className:'note'}));
+  const list=[...rows.values()].sort((a,b)=>b.Buy-a.Buy||b.hi.localeCompare(a.hi));
+  list.forEach((r,i)=>{r.rank=r.Buy?i+1:'–';r.avg=r.t.length?r.t.reduce((a,b)=>a+b)/r.t.length:0});
+  return {list,latest:[...latest.values()]};
 }
+function funds(stock){
+  const f=D.funds[stock]; if(!f||!(f[0]||f[2]))return '–';
+  return el('div',[el('div',`${f[0]} hold`),el('div',[span(`${f[1]} added`,f[1]?'up':'muted'),' · ',span(`${f[2]} cut`,f[2]?'down':'muted')],{className:'small'})]);
+}
+function detail(inside,latest){
+  const counted=new Set(latest), f=D.funds[open];
+  $('out').replaceChildren(
+    el('div',[el('h2',open),el('button','← Back to ranking',{className:'btn',onclick:()=>{open=null;view()}})],{className:'head'}),
+    table(['Broker','Rating','Target','Article date','Counted','Articles'],
+      inside.filter(c=>c[0]===open).reverse().map(c=>[el('b',c[1]),span(c[2]+' “'+c[3]+'”','badge '+tone(c[2])),span(rupees(c[4]),'mono'),
+        el('div',[el('div',c[5],{className:'mono small'}),el('div',ago(c[5]),{className:'muted small'})]),counted.has(c)?'yes':'no, newer call',
+        c[6].map(l=>el('div',[link(l[0]||'article',l[2]),span(' '+l[1],'muted small')]))])),
+    el('div',[el('h3','Mutual funds'),el('p',D.fundNote,{className:'muted small'})],{className:'head'}),
+    f&&f[3].length?table(['Fund house','Scheme','% of portfolio','Change in shares'],f[3].map(s=>[s[0],s[1],span(s[2]+'%','mono'),
+      span(s[3],/added|new/.test(s[3])?'up':/cut|sold/.test(s[3])?'down':'muted')])):el('p','No loaded equity scheme holds this stock.',{className:'pad'}));
+}
+function view(){
+  const days=+$('days').value, q=$('q').value.trim().toLowerCase();
+  const inside=D.calls.filter(c=>age(c[5])<=days), {list,latest}=ranked(inside);
+  if(open)return detail(inside,latest);
+  let rows=list.filter(r=>r.Buy||q);
+  if(q)rows=rows.filter(r=>r.s.toLowerCase().includes(q));
+  $('out').replaceChildren(
+    el('div',[el('h2','Stock ranking'),span(`${rows.length} stocks, last ${days} days`,'muted small')],{className:'head'}),
+    rows.length?table(['#','Stock','Buy','Hold / Sell','Avg target','Latest / oldest','Mutual funds'],rows.map(r=>[span(r.rank,'mono muted'),
+      el('div',[span(initials(r.s),'dot'),el('a',r.s,{href:'#out',onclick:e=>{e.preventDefault();show(r.s)}})],{className:'stock'}),
+      span(r.Buy,'mono up badge'),el('span',[span(r.Hold,'muted'),' / ',span(r.Sell,r.Sell?'down':'muted')],{className:'mono'}),
+      el('b',rupees(r.avg),{className:'mono'}),el('div',[el('div',r.hi?ago(r.hi):'–'),el('div',r.lo?ago(r.lo):'–',{className:'muted'})],{className:'small'}),
+      funds(r.s)]))
+    :el('p','No calls found.',{className:'pad muted'}),
+    el('p',D.fundNote,{className:'head muted small'}));
+}
+$('out').style.scrollMarginTop='100px';
 $('refresh').onclick=async()=>{
   const say=(...x)=>$('status').replaceChildren(...x), button=$('refresh'); button.disabled=true; say('Starting…');
   try{const a=await (await fetch('/api/refresh',{method:'POST'})).json();
@@ -64,7 +122,7 @@ $('refresh').onclick=async()=>{
   }catch(e){say('Could not reach the refresh service.')}
   button.disabled=false};
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;
-  $('made').textContent=`Last successful update: ${d.made?d.made.replace('T',' ').slice(0,16)+' IST':'never'}. Updates each morning.${d.error?' The last update reported: '+d.error+'.':''} Source: headlines found through Google News; ages are from the article date.`;
+  $('made').textContent=`Updated ${d.made?d.made.replace('T',' ').slice(0,16)+' IST':'never'}. Updates each morning.${d.error?' The last update reported: '+d.error+'.':''} Headlines from Google News; ages are from the article date.`;
   $('days').onchange=view;$('q').oninput=()=>{open=null;view()};view()
-}).catch(()=>$('made').textContent='Could not load the data.');
+}).catch(()=>{$('made').textContent='Could not load the data.'});
 </script></body></html>
