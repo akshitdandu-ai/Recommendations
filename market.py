@@ -2,18 +2,27 @@
 import csv, datetime as dt, html, json, os, re, time, urllib.error, urllib.parse, urllib.request
 
 SITE = "https://www.screener.in"
-GAP_SECONDS = 3
+GAP_SECONDS = 6              # screener.in refused after about 200 requests at 3 seconds
+PAUSES = (120, 300, 600)     # when told "too many requests", wait and ask again
+TOP = 50                     # always refreshed first; after them, whoever has waited longest
 PAGE_DAYS = 7   # shareholding changes quarterly, so the company page is read once a week
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = ("price", "date", "week", "volume", "volume_change", "low", "high",
           "fii", "fii_change", "quarter", "quarter_before")
 
 
-def fetch(url):
-    time.sleep(GAP_SECONDS)
-    req = urllib.request.Request(url, headers={"User-Agent": "personal-news-reader"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode("utf-8", "replace")
+def fetch(url, pauses=None):
+    """One request. On "too many requests" waits and asks again, using up `pauses`."""
+    while True:
+        time.sleep(GAP_SECONDS)
+        req = urllib.request.Request(url, headers={"User-Agent": "personal-news-reader"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or not pauses:
+                raise
+            time.sleep(pauses.pop(0))
 
 
 def text(fragment):
@@ -94,28 +103,28 @@ def update(db, log=print, today=None, limit=None):
     """Refresh every wanted stock. Stops, keeping old figures, if the site says to slow down."""
     today = today or dt.date.today()
     table(db)
-    failed, slow = [], 0
-    stocks = wanted(db, today)[:limit]
+    failed, pauses = [], list(PAUSES)
+    seen = {stock: m["date"] for stock, m in load(db).items()}
+    ranked = wanted(db, today)
+    # never fetched sorts first (""), then the oldest figures
+    stocks = (ranked[:TOP] + sorted(ranked[TOP:], key=lambda s: seen.get(s[0], "")))[:limit]
     for i, (stock, symbol) in enumerate(stocks, 1):
         row = db.execute("SELECT data, page, checked FROM market WHERE stock=?", (stock,)).fetchone()
         page = json.loads(row[1]) if row and row[1] else None
         checked = row[2] if row else None
         try:
             if not page or (today - dt.date.fromisoformat(checked)).days >= PAGE_DAYS:
-                page = read_page(fetch(f"{SITE}/company/{urllib.parse.quote(symbol)}/"))
+                page = read_page(fetch(f"{SITE}/company/{urllib.parse.quote(symbol)}/", pauses))
                 checked = today.isoformat()
             if not page["id"]:
                 failed.append(stock)
                 continue
-            chart = read_chart(fetch(f"{SITE}/api/company/{page['id']}/chart/?q=Price-Volume&days=30"))
+            chart = read_chart(fetch(f"{SITE}/api/company/{page['id']}/chart/?q=Price-Volume&days=30", pauses))
         except urllib.error.HTTPError as e:
-            if e.code in (403, 429, 503):
-                slow += 1
-                if slow > 2:
-                    failed.append(f"stopped at {i} of {len(stocks)}: screener.in answered {e.code}")
-                    break
-                time.sleep(120)
             failed.append(stock)
+            if e.code in (403, 429, 503):
+                failed.append(f"stopped at {i} of {len(stocks)}: screener.in answered {e.code}")
+                break
             continue
         except Exception as e:
             log(f"  {stock}: {type(e).__name__}")

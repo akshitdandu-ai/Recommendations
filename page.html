@@ -149,7 +149,7 @@ function sources(){
 $('refresh').onclick=async()=>{
   const say=(...x)=>$('status').replaceChildren(...x), button=$('refresh'); button.disabled=true; say('Starting…');
   try{const a=await (await fetch('/api/refresh',{method:'POST'})).json();
-    if(a.started){say(a.message+' It takes about 30 to 50 minutes; this page reloads when it is done.');
+    if(a.started){say(a.message+' It takes about an hour or more; this page reloads when it is done.');
       const before=D.made, timer=setInterval(async()=>{const d=await (await fetch('data.json?t='+Date.now())).json();
         if(d.made!==before){clearInterval(timer);location.reload()}},60000);return}
     say(a.message||'One-click refresh is not set up yet. ', ...(a.manual?[link('Open GitHub and press "Run workflow"',a.manual)]:[]));
