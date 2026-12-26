@@ -14,6 +14,11 @@ It refreshes once a day while running; "Refresh now" does it on demand. Press Ct
 
 "Price at call" shows "–" because it is not read yet.
 
+## Hosted page
+https://stock-picks-nine.vercel.app is updated each morning by `.github/workflows/daily.yml`.
+For one-click "Refresh now", add a `GITHUB_TOKEN` environment variable to the Vercel project
+(a fine-grained GitHub token for this repository only, with Actions: read and write).
+
 ## Mutual fund column
 Before the first run, install the three extra pieces:
 
@@ -22,10 +27,10 @@ Before the first run, install the three extra pieces:
 
 On Windows, use `py -m pip install -r requirements.txt` and `py -m playwright install chromium`.
 
-SBI, Nippon India and Aditya Birla Sun Life are downloaded automatically. For the other seven,
+SBI, HDFC, Nippon India, Aditya Birla Sun Life, UTI and Mirae are downloaded automatically. For the other four,
 download the monthly equity portfolio spreadsheet in your browser and save it as
 `mf_files/<fund house>/<year-month>/`, for example `mf_files/HDFC/2026-11/`. Use these folder
-names: ICICI Prudential, HDFC, Kotak, UTI, Axis, Mirae, Tata. Save both the latest month and the
+names: ICICI Prudential, Kotak, Axis, Tata. Save both the latest month and the
 one before, then press "Refresh now".
 
 ## What it reads

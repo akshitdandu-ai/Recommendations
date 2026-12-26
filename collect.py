@@ -5,6 +5,7 @@ from email.utils import parsedate_to_datetime
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 GAP_SECONDS = 12  # Google refuses faster runs from shared servers
+PAUSES = (300, 600)  # when told "too many requests", wait this long and try again
 SKIP_PUBLISHERS = ("trendlyne", "stockedge", "motilal oswal", "nseindia", "nse india")
 GENERAL = ["buy target price brokerage", "brokerage initiates coverage buy rating",
            "brokerage upgrades to buy target", "brokerage downgrades to sell target",
@@ -48,19 +49,26 @@ def fetch(query):
 def collect(days=180, done=frozenset(), log=print):
     items, errors, finished = {}, [], []
     queries = [x for x in searches(days) if x[0] not in done]
+    pauses = list(PAUSES)
     for i, (q, month_over) in enumerate(queries, 1):
-        try:
-            for it in fetch(q):
-                items.setdefault(it["link"], it)
-            if month_over:
-                finished.append(q)
-        except urllib.error.HTTPError as e:
-            errors.append(f"HTTP {e.code} on search {i}")
-            if e.code in (403, 429, 503):
-                errors.append("blocked: stopped searching")
-                break
-        except Exception as e:
-            errors.append(f"search {i}: {e}")
+        while True:
+            try:
+                for it in fetch(q):
+                    items.setdefault(it["link"], it)
+                if month_over:
+                    finished.append(q)
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 503) and pauses:
+                    log(f"  Google asked us to slow down; waiting {pauses[0] // 60} minutes")
+                    time.sleep(pauses.pop(0))
+                    continue
+                errors.append(f"HTTP {e.code} on search {i}")
+                if e.code in (403, 429, 503):
+                    errors.append("blocked: stopped searching")
+                    return list(items.values()), errors, finished
+            except Exception as e:
+                errors.append(f"search {i}: {e}")
+            break
         if i % 25 == 0:
             log(f"  {i}/{len(queries)} searches, {len(items)} headlines")
         time.sleep(GAP_SECONDS)

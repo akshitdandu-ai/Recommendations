@@ -1,6 +1,6 @@
 """Mutual fund holdings from the monthly portfolio spreadsheets that fund houses publish.
 
-Files live in mf_files/<fund house>/<YYYY-MM>/. Three houses are downloaded automatically.
+Files live in mf_files/<fund house>/<YYYY-MM>/. Six houses are downloaded automatically.
 For the others, save the spreadsheet there yourself and press "Refresh now".
 """
 import calendar, datetime as dt, io, os, re, statistics, time, urllib.parse, urllib.request, zipfile
@@ -11,14 +11,20 @@ FILES = os.path.join(HERE, "mf_files")
 # The 10 large fund houses, with the page that lists their files where automatic download works.
 HOUSES = {
     "SBI": "https://www.sbimf.com/portfolios",
-    "ICICI Prudential": None, "HDFC": None,
+    "ICICI Prudential": None,
+    "HDFC": "https://www.hdfcfund.com/statutory-disclosure/portfolio/monthly-portfolio",
     "Nippon India": "https://mf.nipponindiaim.com/investor-service/downloads/factsheet-portfolio-and-other-disclosures",
     "Kotak": None,
     "Aditya Birla Sun Life": "https://mutualfund.adityabirlacapital.com/forms-and-downloads/portfolio",
-    "UTI": None, "Axis": None, "Mirae": None, "Tata": None,
+    "UTI": "https://www.utimf.com/downloads/consolidate-all-portfolio-disclosure",
+    "Axis": None,
+    "Mirae": "https://www.miraeassetmf.co.in/downloads/portfolio", "Tata": None,
 }
 NOT_EQUITY = re.compile(r"\b(index|etf|exchange traded|nifty|sensex|fof|fund of funds?|gold|silver|hybrid|"
                         r"balanced|arbitrage|multi asset|asset alloca\w+|equity savings|debt|liquid)\b", re.I)
+# Kotak and Tata refuse automated visits; ICICI Prudential and Axis lists could not be read.
+# Debt scheme files are not worth downloading.
+DEBT = re.compile(r"liquid|overnight|gilt|bond|duration|money market|credit|sdl|float|psu|fixed (maturity|term)|fmp", re.I)
 CORPORATE_ACTION_FACTORS = (1.5, 2, 3, 4, 5, 6, 10)
 
 SCHEMA = """
@@ -48,6 +54,9 @@ def scheme_name(top_rows):
         if c.upper().startswith("SCHEME NAME") and i + 1 < len(cells):
             return cells[i + 1].split("(")[0].strip()
     for c in cells:
+        if c.upper().startswith("SCHEME:"):
+            return c[7:].split("(")[0].strip()
+    for c in cells:
         if re.search(r"\b(fund|etf)\b", c, re.I) and not c.lower().endswith("mutual fund"):
             return c.split("(")[0].strip()
     return None
@@ -63,7 +72,8 @@ def read_scheme(rows):
             continue
         name = next(i for i, c in enumerate(head) if "name" in c)
         value = next(i for i, c in enumerate(head) if "value" in c)
-        pct = next(i for i, c in enumerate(head) if "%" in c)
+        pct = next((i for i, c in enumerate(head) if re.search(r"%\s*(to|of)\b", c)),
+                   next(i for i, c in enumerate(head) if "%" in c))
         break
     else:
         return None
@@ -85,6 +95,14 @@ def read_scheme(rows):
     return (scheme, held) if total >= 65 else None  # an equity scheme is mostly shares
 
 
+def split_schemes(rows):
+    """Cut a sheet at each "SCHEME:" line; an ordinary one-scheme sheet stays whole."""
+    starts = [i for i, r in enumerate(rows) if any(str(c or "").startswith("SCHEME:") for c in r)]
+    if len(starts) < 2:
+        return [rows]
+    return [rows[a:b] for a, b in zip(starts, starts[1:] + [len(rows)])]
+
+
 def read_file(path):
     with open(path, "rb") as f:
         data = f.read()
@@ -95,9 +113,10 @@ def read_file(path):
         parts = [data]
     for part in parts:
         for rows in sheets(part):
-            found = read_scheme(rows)
-            if found:
-                yield found
+            for block in split_schemes(rows):
+                found = read_scheme(block)
+                if found:
+                    yield found
 
 
 # ---------------------------------------------------------------- downloading
@@ -118,22 +137,92 @@ def is_monthly_file(url, end):
     return bool(re.search(rf"{d}{m:02d}{y}|{d}(?:st|th)?[-_ ]+{mon}[a-z]*[-_ ]+(?:{y}|{y % 100}(?!\d))", u))
 
 
+def wanted_scheme(title):
+    return not NOT_EQUITY.search(title) and not DEBT.search(title)
+
+
+def save(url, folder):
+    """Download one file. A file already on disk is never fetched again."""
+    name = urllib.parse.unquote(os.path.basename(urllib.parse.urlparse(url).path))
+    target = os.path.join(folder, name)
+    if os.path.exists(target):
+        return
+    time.sleep(3)
+    req = urllib.request.Request(urllib.parse.quote(url, safe=":/?=&%._-~"),
+                                 headers={"User-Agent": "personal-news-reader"})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        data = r.read()
+    os.makedirs(folder, exist_ok=True)
+    with open(target, "wb") as f:
+        f.write(data)
+
+
+# Each function returns the file addresses for one month, using the fund house's own page.
+def from_links(page, end):
+    links = page.eval_on_selector_all("a", "els => els.map(e => e.href)")
+    return [x for x in links if is_monthly_file(x, end)][:1]
+
+
+def from_hdfc(page, end):
+    files = page.evaluate("""async ([year, month]) => {
+        const form = new FormData();
+        form.append('year', year); form.append('month', month); form.append('type', 'monthly');
+        const r = await fetch('https://cms.hdfcfund.com/en/hdfc/api/v2/disclosures/monthfortportfolio',
+                              {method: 'POST', body: form});
+        return (await r.json()).data.files.map(f => [f.title, f.file.url]);
+    }""", [str(end.year), str(end.month)])
+    return [url for title, url in files if wanted_scheme(title)]
+
+
+def from_mirae(page, end):
+    rows = page.evaluate("""async () => {
+        const r = await fetch('/AjaxService/GetDownloadsData', {method: 'POST',
+            headers: {'content-type': 'application/json'},
+            body: JSON.stringify({request: {modulename: 'portfolio_tab1', pgno: 1, pgsize: 600}})});
+        return (await r.json()).Data.map(x => [x.Title, x.URL]);
+    }""")
+    month = f"{end.day}(st|th)? {calendar.month_name[end.month]} {end.year}"
+    return [urllib.parse.urljoin(page.url, url) for title, url in rows
+            if re.search(month, title, re.I) and wanted_scheme(title.split(" for ", 1)[-1])]
+
+
+def from_uti(page, end):
+    """UTI's file link only appears after choosing the year and month."""
+    name = calendar.month_name[end.month]
+    page.reload(timeout=60000)
+    page.wait_for_timeout(8000)
+    for placeholder, value in (("Select Year", str(end.year)), ("select ", name)):
+        page.locator(f'input[placeholder="{placeholder}"]').first.click()
+        page.wait_for_timeout(800)
+        page.locator("[role=option]").filter(has_text=value).first.click()
+        page.wait_for_timeout(800)
+    page.get_by_role("button", name="Get Portfolio").click()
+    page.wait_for_timeout(6000)
+    with page.expect_download(timeout=60000) as download:
+        page.get_by_role("link", name=f"Open file: Consolidated Portfolio {name} {end.year}").click()
+    return [download.value.url]
+
+
+FETCHERS = {"HDFC": from_hdfc, "Mirae": from_mirae, "UTI": from_uti}
+
+
 def download(log=lambda t: None):
-    """Fetch the last two months for the houses that allow it. A file is never fetched twice."""
+    """Fetch the last two months for the houses that allow it."""
     notes, today = {}, dt.date.today()
     wanted = list(month_ends(today))
     auto = {h: u for h, u in HOUSES.items() if u}
     for h in HOUSES:
         if h not in auto:
             notes[h] = f"not automatic: save files in mf_files/{h}/YYYY-MM/"
-    # Nothing to do if the two latest months are already here for every automatic house.
-    if all(os.path.isdir(os.path.join(FILES, h, f"{e:%Y-%m}")) for h in auto for e in wanted[:2]):
+    done = lambda h, e: os.path.exists(os.path.join(FILES, h, f"{e:%Y-%m}", ".complete"))
+    missing = {h: u for h, u in auto.items() if not all(done(h, e) for e in wanted[:2])}
+    if not missing:
         return notes
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            for house, page_url in auto.items():
+            for house, page_url in missing.items():
                 log(f"mutual funds: {house}")
                 try:
                     page = browser.new_page()
@@ -142,32 +231,28 @@ def download(log=lambda t: None):
                         notes[house] = f"blocked (HTTP {answer.status})"
                         continue
                     page.wait_for_timeout(8000)
-                    links = page.eval_on_selector_all("a", "els => els.map(e => e.href)")
                     got = 0
                     for end in wanted:
-                        url = next((x for x in links if is_monthly_file(x, end)), None)
-                        if not url or got == 2:
-                            continue
                         folder = os.path.join(FILES, house, f"{end:%Y-%m}")
-                        name = os.path.basename(urllib.parse.urlparse(url).path)
-                        target = os.path.join(folder, urllib.parse.unquote(name))
-                        if not os.path.exists(target):
-                            time.sleep(3)
-                            req = urllib.request.Request(url, headers={"User-Agent": "personal-news-reader"})
-                            with urllib.request.urlopen(req, timeout=180) as r:
-                                data = r.read()
-                            os.makedirs(folder, exist_ok=True)
-                            with open(target, "wb") as f:
-                                f.write(data)
-                        got += 1
+                        if got == 2:
+                            break
+                        if done(house, end):
+                            got += 1
+                            continue
+                        urls = FETCHERS.get(house, from_links)(page, end)
+                        for url in urls:
+                            save(url, folder)
+                        if urls:
+                            open(os.path.join(folder, ".complete"), "w").close()
+                            got += 1
                     if got < 2:
-                        notes[house] = f"found {got} of the 2 monthly files"
+                        notes[house] = f"found {got} of the 2 months"
                 except Exception as e:  # one broken site does not stop the others
                     notes[house] = f"{type(e).__name__}: {str(e)[:150]}"
                 time.sleep(3)
             browser.close()
     except Exception as e:
-        for house in auto:
+        for house in missing:
             notes[house] = f"browser not available ({type(e).__name__}); see README"
     return notes
 
@@ -186,6 +271,8 @@ def load(db, notes=None):
         for month in months[-2:]:
             count = 0
             for name in sorted(os.listdir(os.path.join(base, month))):
+                if name.startswith("."):
+                    continue
                 try:
                     for scheme, held in read_file(os.path.join(base, month, name)):
                         count += 1

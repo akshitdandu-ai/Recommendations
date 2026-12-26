@@ -42,6 +42,10 @@ class Funds(unittest.TestCase):
         info = mf.for_stock(mf.holdings(self.db), "HDFC Bank")
         self.assertEqual((info["split"], info["added"], info["cut"]), (2, 0, 0))
 
+    def test_sheet_with_several_schemes(self):
+        rows = [["SCHEME: UTI - One Fund"], ["a"], ["SCHEME: UTI - Two Fund"], ["b"]]
+        self.assertEqual([mf.scheme_name(x) for x in mf.split_schemes(rows)], ["UTI - One Fund", "UTI - Two Fund"])
+
     def test_only_monthly_files_for_the_month(self):
         end = next(mf.month_ends(__import__("datetime").date(2026, 12, 26)))
         self.assertTrue(mf.is_monthly_file("https://x/NIMF-MONTHLY-PORTFOLIO-30-Nov-26.xls", end))

@@ -16,7 +16,8 @@ def data(db):
     funds, note, held = {}, "No mutual fund files loaded.", mf.holdings(db)
     if held:
         note = (f"Mutual fund data: {held['month']} compared with {held['before']}; "
-                f"{len(held['now'])} of {len(mf.HOUSES)} fund houses loaded. Does not affect ranking.")
+                f"{len(held['now'])} of {len(mf.HOUSES)} fund houses loaded"
+                f" (not included: {', '.join(h for h in mf.HOUSES if h not in held['now'])}). Does not affect ranking.")
         for stock in {c[0] for c in calls}:
             f = mf.for_stock(held, stock)
             schemes = []
@@ -48,7 +49,8 @@ select,input,button{font:inherit;padding:5px 8px} .note{opacity:.7;font-size:13p
 <h1>Most-recommended Indian stocks</h1>
 <p><select id="days"><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
 <option value="90" selected>Last 90 days</option><option value="180">Last 180 days</option></select>
-<input id="q" placeholder="Search stock name"></p>
+<input id="q" placeholder="Search stock name"> <button id="refresh">Refresh now</button></p>
+<p id="status" role="status"></p>
 <p class="note" id="made">Loading…</p><div id="out"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -88,6 +90,15 @@ function view(){
       f&&(f[0]||f[2])?`${f[0]} hold it, ${f[1]} added, ${f[2]} cut`:'–']})):el('p','No calls found.'),
     el('p',D.fundNote,{className:'note'}));
 }
+$('refresh').onclick=async()=>{
+  const say=(...x)=>$('status').replaceChildren(...x), button=$('refresh'); button.disabled=true; say('Starting…');
+  try{const a=await (await fetch('/api/refresh',{method:'POST'})).json();
+    if(a.started){say(a.message+' It takes about 10 to 20 minutes; this page reloads when it is done.');
+      const before=D.made, timer=setInterval(async()=>{const d=await (await fetch('data.json?t='+Date.now())).json();
+        if(d.made!==before){clearInterval(timer);location.reload()}},60000);return}
+    say(a.message||'One-click refresh is not set up yet. ', ...(a.manual?[link('Open GitHub and press "Run workflow"',a.manual)]:[]));
+  }catch(e){say('Could not reach the refresh service.')}
+  button.disabled=false};
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;
   $('made').textContent=`Last successful update: ${d.made?d.made.replace('T',' ').slice(0,16)+' IST':'never'}. Updates each morning.${d.error?' The last update reported: '+d.error+'.':''} Source: headlines found through Google News; ages are from the article date.`;
   $('days').onchange=view;$('q').oninput=()=>{open=null;view()};view()

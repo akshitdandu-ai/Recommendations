@@ -2,3 +2,5 @@
 !vercel.json
 !site
 !site/**
+!api
+!api/**
