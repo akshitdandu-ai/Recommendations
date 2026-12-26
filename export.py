@@ -1,7 +1,7 @@
 """Writes the hosted copy of the page: site/index.html and site/data.json."""
 import json, os, shutil, sys
 
-import mf
+import market, mf
 from collect import IST
 from store import open_db
 
@@ -31,7 +31,7 @@ def data(db):
     worked = db.execute("SELECT max(finished) FROM runs WHERE headlines>0").fetchone()[0]
     last = db.execute("SELECT error FROM runs ORDER BY id DESC LIMIT 1").fetchone()
     return {"made": worked or "", "error": (last["error"] if last else "") or "", "calls": calls,
-            "funds": funds, "fundNote": note}
+            "funds": funds, "fundNote": note, "market": market.load(db)}
 
 
 def main(folder):

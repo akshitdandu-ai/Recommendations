@@ -31,9 +31,10 @@ input:focus,select:focus,button:focus-visible{border-color:var(--gold);outline:1
 .flush{padding:0;overflow:hidden}
 table{width:100%;border-collapse:collapse}
 th{background:rgba(255,255,255,.05);text-transform:uppercase;letter-spacing:.08em;font-size:12px;color:var(--muted);text-align:left;font-weight:500}
-th,td{padding:12px 10px;vertical-align:middle} th:first-child,td:first-child{padding-left:20px} th:last-child,td:last-child{padding-right:20px}
+th,td{padding:12px 8px;vertical-align:middle} th:first-child,td:first-child{padding-left:20px} th:last-child,td:last-child{padding-right:20px}
 td{border-top:1px solid var(--edge)} tbody tr:hover{background:rgba(255,255,255,.02)}
 .stock{display:flex;align-items:center;gap:10px;min-width:150px}
+td .mono,td.mono{white-space:nowrap}
 .dot{flex:none;width:30px;height:30px;border-radius:50%;background:rgba(212,175,55,.12);color:var(--gold);display:grid;place-items:center;font-size:11px;font-weight:700}
 .btn{background:none;border:1px solid rgba(212,175,55,.5);color:var(--gold);border-radius:8px;padding:5px 12px;font:500 13px Satoshi,system-ui,sans-serif;cursor:pointer}
 .actions{white-space:nowrap;text-align:right}
@@ -84,10 +85,24 @@ function funds(stock){
   const f=D.funds[stock]; if(!f||!(f[0]||f[2]))return '–';
   return el('div',[el('div',`${f[0]} hold`),el('div',[span(`${f[1]} added`,f[1]?'up':'muted'),' · ',span(`${f[2]} cut`,f[2]?'down':'muted')],{className:'small'})]);
 }
+const pct=v=>v==null?'–':span((v>0?'▲ ':v<0?'▼ ':'')+Math.abs(v).toFixed(1)+'%','mono '+(v>0?'up':v<0?'down':'muted'));
+const shortDate=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'short',timeZone:'UTC'});
+const compact=v=>v==null?'–':new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1}).format(v);
+const two=(a,b)=>el('div',[el('div',a),el('div',b,{className:'muted small'})]);
+// Price, 1-week change, volume, 52-week range, foreign investors
+function quote(stock){
+  const m=D.market&&D.market[stock]; if(!m)return ['–','–','–','–','–'];
+  return [two(span(rupees(m.price),'mono'),shortDate(m.date)), pct(m.week),
+    two(pct(m.volume_change),compact(m.volume)+' a day'),
+    two(span('L '+rupees(m.low),'mono small'),el('span','H '+rupees(m.high),{className:'mono'})),
+    m.fii==null?'–':two(span((m.fii_change>0?'▲ +':m.fii_change<0?'▼ ':'')+m.fii_change.toFixed(2)+' pts','mono '+(m.fii_change>0?'up':m.fii_change<0?'down':'muted')),`holds ${m.fii}%`)];
+}
+const QUOTE=['Price','1 week','Volume vs last week','52-week low / high','Foreign investors'];
 function detail(inside,latest){
   const counted=new Set(latest), f=D.funds[open];
   $('out').replaceChildren(
     el('div',[el('h2',open),el('button','← Back to ranking',{className:'btn',onclick:()=>{open=null;view()}})],{className:'head'}),
+    table(QUOTE,[quote(open)]),
     table(['Broker','Rating','Target','Article date','Counted','Articles'],
       inside.filter(c=>c[0]===open).reverse().map(c=>[el('b',c[1]),span(c[2]+' “'+c[3]+'”','badge '+tone(c[2])),span(rupees(c[4]),'mono'),
         el('div',[el('div',c[5],{className:'mono small'}),el('div',ago(c[5]),{className:'muted small'})]),counted.has(c)?'yes':'no, newer call',
@@ -104,12 +119,14 @@ function view(){
   if(q)rows=rows.filter(r=>r.s.toLowerCase().includes(q));
   $('out').replaceChildren(
     el('div',[el('h2','Stock ranking'),span(`${rows.length} stocks, last ${days} days`,'muted small')],{className:'head'}),
-    rows.length?table(['#','Stock','Buy','Hold / Sell','Avg target','Latest / oldest','Mutual funds'],rows.map(r=>[span(r.rank,'mono muted'),
+    rows.length?table(['#','Stock','Buy',...QUOTE,'Avg target','Hold / Sell','Latest / oldest','Mutual funds'],rows.map(r=>[span(r.rank,'mono muted'),
       el('div',[span(initials(r.s),'dot'),el('a',r.s,{href:'#out',onclick:e=>{e.preventDefault();show(r.s)}})],{className:'stock'}),
-      span(r.Buy,'mono up badge'),el('span',[span(r.Hold,'muted'),' / ',span(r.Sell,r.Sell?'down':'muted')],{className:'mono'}),
-      el('b',rupees(r.avg),{className:'mono'}),el('div',[el('div',r.hi?ago(r.hi):'–'),el('div',r.lo?ago(r.lo):'–',{className:'muted'})],{className:'small'}),
+      span(r.Buy,'mono up badge'),...quote(r.s),el('b',rupees(r.avg),{className:'mono'}),
+      el('span',[span(r.Hold,'muted'),' / ',span(r.Sell,r.Sell?'down':'muted')],{className:'mono'}),
+      el('div',[el('div',r.hi?ago(r.hi):'–'),el('div',r.lo?ago(r.lo):'–',{className:'muted'})],{className:'small'}),
       funds(r.s)]))
     :el('p','No calls found.',{className:'pad muted'}),
+    el('p','Price, 1-week change and volume are as of the date shown under the price (not live). Volume compares the average day of the last 5 trading days with the 5 before. Foreign investors: change in their share of the company between the last two quarterly filings, in percentage points.',{className:'head muted small'}),
     el('p',D.fundNote,{className:'head muted small'}));
 }
 $('out').style.scrollMarginTop='100px';
@@ -126,12 +143,13 @@ function sources(){
     el('p',['Broker calls: headlines found through ',link('Google News','https://news.google.com/'),'. Only the facts in each headline are kept, with a link to the article.'],{style:'margin-top:8px'}),
     el('details',[el('summary',`${sites.length} news sites the calls came from (number of articles)`,{className:'gold',style:'cursor:pointer;margin-top:8px'}),
       el('p',sites.map(([n,k])=>`${n} (${k})`).join(' · '),{className:'muted small',style:'margin-top:8px'})]),
+    el('p',['Price, volume, 52-week range and foreign investor holding: ',link('Screener.in','https://www.screener.in/'),'.'],{style:'margin-top:12px'}),
     el('p',['Mutual funds: monthly portfolio files published by ',...houses.flatMap((h,i)=>[i?', ':'',pages[h]?link(h,pages[h]):h]),'.'],{style:'margin-top:12px'}));
 }
 $('refresh').onclick=async()=>{
   const say=(...x)=>$('status').replaceChildren(...x), button=$('refresh'); button.disabled=true; say('Starting…');
   try{const a=await (await fetch('/api/refresh',{method:'POST'})).json();
-    if(a.started){say(a.message+' It takes about 10 to 20 minutes; this page reloads when it is done.');
+    if(a.started){say(a.message+' It takes about 30 to 50 minutes; this page reloads when it is done.');
       const before=D.made, timer=setInterval(async()=>{const d=await (await fetch('data.json?t='+Date.now())).json();
         if(d.made!==before){clearInterval(timer);location.reload()}},60000);return}
     say(a.message||'One-click refresh is not set up yet. ', ...(a.manual?[link('Open GitHub and press "Run workflow"',a.manual)]:[]));
