@@ -1,4 +1,4 @@
-"""Writes a read-only copy of the page (index.html + data.json) that needs no setup to view."""
+"""Writes the hosted copy of the page: site/index.html and site/data.json."""
 import datetime as dt, json, os, sys
 
 import mf
@@ -27,12 +27,14 @@ def data(db):
                           f"{'added' if moved > 0 else 'cut'} {abs(moved):.1f}%")
                 schemes.append([house, scheme, round(s["new_pct"], 2), change])
             funds[stock] = [f["held"], f["added"], f["cut"], schemes]
-    return {"made": dt.datetime.now(IST).isoformat(timespec="minutes"), "calls": calls,
+    worked = db.execute("SELECT max(finished) FROM runs WHERE headlines>0").fetchone()[0]
+    last = db.execute("SELECT error FROM runs ORDER BY id DESC LIMIT 1").fetchone()
+    return {"made": worked or "", "error": (last["error"] if last else "") or "", "calls": calls,
             "funds": funds, "fundNote": note}
 
 
 PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Most-recommended Indian stocks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Most-recommended Indian stocks</title><meta name="robots" content="noindex">
 <meta name="claude:search" content="A table of Indian stocks ranked by how many brokers have a published Buy call. Filter by period, search by name and open a stock to see each call with its article link.">
 <style>
 :root{--bg:#fff;--fg:#1d2126;--line:#dde1e6;--head:#f3f5f7;--link:#0b57d0;--warn:#fff6dc}
@@ -87,7 +89,7 @@ function view(){
     el('p',D.fundNote,{className:'note'}));
 }
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;
-  $('made').textContent=`Snapshot taken ${d.made.replace('T',' ')} IST. It does not update by itself. Source: headlines found through Google News; ages are from the article date.`;
+  $('made').textContent=`Last successful update: ${d.made?d.made.replace('T',' ').slice(0,16)+' IST':'never'}. Updates each morning.${d.error?' The last update reported: '+d.error+'.':''} Source: headlines found through Google News; ages are from the article date.`;
   $('days').onchange=view;$('q').oninput=()=>{open=null;view()};view()
 }).catch(()=>$('made').textContent='Could not load the data.');
 </script></body></html>"""

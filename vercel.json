@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": "echo no install needed",
+  "outputDirectory": "site",
+  "git": { "deploymentEnabled": { "data": false } },
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }]
+}

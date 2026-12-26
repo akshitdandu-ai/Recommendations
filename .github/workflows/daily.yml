@@ -1,0 +1,45 @@
+name: Daily update
+on:
+  schedule:
+    - cron: "23 1 * * *"   # 6:53 am India time
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daily-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Get yesterday's database
+        run: |
+          git fetch --depth 1 origin data
+          git show FETCH_HEAD:calls.db > calls.db
+      - uses: actions/cache@v4
+        with:
+          path: mf_files
+          key: mf-${{ github.run_id }}
+          restore-keys: mf-
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python daily.py
+      - name: Publish the new page
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site
+          git diff --cached --quiet || git commit -m "Daily update"
+          git push
+      - name: Save the database (one commit, so the repository does not keep growing)
+        run: |
+          cp calls.db /tmp/calls.db
+          git checkout -q --orphan data-new
+          git rm -rqf .
+          cp /tmp/calls.db calls.db
+          git add -f calls.db
+          git commit -qm "Database"
+          git push -f origin data-new:data
