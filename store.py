@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS links(link TEXT, call_id INTEGER, site TEXT, headline
 CREATE TABLE IF NOT EXISTS needs_checking(link TEXT PRIMARY KEY, headline TEXT, site TEXT,
   date TEXT, reason TEXT);
 """
+CREATE_DONE = "CREATE TABLE IF NOT EXISTS done(query TEXT PRIMARY KEY)"
 SAME_CALL_DAYS = 7
 
 
@@ -18,6 +19,7 @@ def open_db(path="calls.db"):
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    db.execute(CREATE_DONE)
     return db
 
 

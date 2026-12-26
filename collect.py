@@ -16,13 +16,14 @@ BROKERS = ["Motilal Oswal", "ICICI Securities", "ICICI Direct", "HDFC Securities
 
 
 def searches(days):
-    """Search in 30-day slices: each search returns at most 100 results."""
-    end = dt.datetime.now(IST).date() + dt.timedelta(days=1)
-    for back in range(0, days, 30):
-        before = end - dt.timedelta(days=back)
-        after = end - dt.timedelta(days=min(back + 30, days))
+    """One calendar month at a time, newest first: each search returns at most 100 results."""
+    today = dt.datetime.now(IST).date()
+    start = today.replace(day=1)
+    end = today + dt.timedelta(days=1)
+    while end > today - dt.timedelta(days=days):
         for q in GENERAL + [f"{b} buy target" for b in BROKERS]:
-            yield f"{q} after:{after} before:{before}"
+            yield f"{q} after:{start} before:{end}", end <= today  # True: month is over
+        end, start = start, (start - dt.timedelta(days=1)).replace(day=1)
 
 
 def fetch(query):
@@ -42,12 +43,15 @@ def fetch(query):
         yield {"title": title, "site": site, "link": item.findtext("link"), "date": day.isoformat()}
 
 
-def collect(days=180, log=print):
-    items, errors, queries = {}, [], list(searches(days))
-    for i, q in enumerate(queries, 1):
+def collect(days=180, done=frozenset(), log=print):
+    items, errors, finished = {}, [], []
+    queries = [x for x in searches(days) if x[0] not in done]
+    for i, (q, month_over) in enumerate(queries, 1):
         try:
             for it in fetch(q):
                 items.setdefault(it["link"], it)
+            if month_over:
+                finished.append(q)
         except urllib.error.HTTPError as e:
             errors.append(f"HTTP {e.code} on search {i}")
             if e.code in (403, 429, 503):
@@ -58,4 +62,4 @@ def collect(days=180, log=print):
         if i % 25 == 0:
             log(f"  {i}/{len(queries)} searches, {len(items)} headlines")
         time.sleep(GAP_SECONDS)
-    return list(items.values()), errors
+    return list(items.values()), errors, finished

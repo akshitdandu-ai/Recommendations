@@ -117,17 +117,45 @@ def find_target(title):
     return None
 
 
+# "Buy X; target of Rs N: Broker" names the company outright, so X must match one stock exactly.
+REPORT = re.compile(r"^(?:Buy|Accumulate|Sell|Reduce|Hold|Neutral|Add)\s+(?P<name>.+?)"
+                    r"(?:\s*[;:]\s*(?:for )?target|\s+for\s+(?:the )?target)", re.I)
+UPGRADE = re.compile(r"\b(?:upgrade[sd]?|downgrade[sd]?)\b(?P<who>[^;:|,]*?)\bto\b", re.I)
+UNCLEAR = re.compile(r"\bno reason to\b|\bnot (?:a )?(?:buy|sell)\b|\bdrops\b|"
+                     r"\b(?:upgrade[sd]?|downgrade[sd]?) India\b", re.I)
+FOREIGN = re.compile(r"\$\s?\d|€|£|\(\w+\.US\)")
+
+
+def several_brokers(title):
+    """True for lists such as "Jefferies, Motilal, Nuvama retain Buy"."""
+    hits = find(BROKERS, title)
+    return any(a[2] != b[2] and re.fullmatch(r"\s*(?:,|&|and|,\s*and)\s*", title[a[1]:b[0]])
+               for a, b in zip(hits, hits[1:]))
+
+
 def parse(title):
     """Return (calls, problem). calls is a list of dicts; problem is set if it needs checking."""
     title = title.replace("‘", "'").replace("’", "'").replace("“", '"').replace("”", '"').strip()
-    if IGNORE.search(title):
+    if IGNORE.search(title) or FOREIGN.search(title):
         return [], None
     broker, rest, broker_problem = split_broker(title)
     kind, word, rating_problem = find_rating(rest)
     if broker_problem and rating_problem:
         return [], None  # not a recommendation headline at all
     stocks = list({h[2]: h for h in find(STOCKS, rest)}.values())
+    upgraded = UPGRADE.search(rest)
+    if upgraded:  # "upgrades X to Buy, raises targets for Y": the rating is for X only
+        inside = [h for h in stocks if upgraded.start("who") <= h[0] < upgraded.end("who")]
+        stocks = inside or stocks
+    report = REPORT.match(title)
+    if report:
+        name = re.sub(r"\s+(?:Ltd\.?|Limited)$", "", report["name"].strip(), flags=re.I)
+        hits = find(STOCKS, name)
+        exact = len(hits) == 1 and hits[0][0] == 0 and hits[0][1] == len(name)
+        stocks = [hits[0]] if exact else []
     problem = broker_problem or rating_problem or (None if stocks else "stock not in stocks.csv")
+    if not problem and (UNCLEAR.search(title) or several_brokers(title)):
+        problem = "unclear who rates what"
     if not problem and len(stocks) > 1:
         # Only accept several stocks when they are written as one list: "Buy HAL, BEL and BDL".
         ordered = sorted(stocks)

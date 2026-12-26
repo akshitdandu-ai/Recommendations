@@ -35,6 +35,15 @@ class Calls(unittest.TestCase):
         self.assertEqual((calls[0]["broker"], calls[0]["stock"]),
                          ("ICICI Securities", "Motilal Oswal Financial Services"))
 
+    def test_mistakes_found_in_real_headlines(self):
+        def stocks(t):
+            return [c["stock"] for c in parse(t)[0]]
+        self.assertEqual(stocks("Buy PNB Housing Finance; target of Rs 1500: Motilal Oswal"), ["PNB Housing Finance"])
+        self.assertEqual(stocks("Buy Motherson Widgets; target of Rs 45: Motilal Oswal"), [])
+        self.assertEqual(stocks("Nomura upgrades Chalet Hotels to 'Buy', raises targets for Indian Hotels"), ["Chalet Hotels"])
+        self.assertEqual(stocks("GAIL downgrade: JPMorgan sees no reason to 'Sell'"), [])
+        self.assertEqual(stocks("IndiGo: Why Jefferies, Motilal, Nuvama retain 'Buy' call"), [])
+
     def test_no_guessing(self):
         for title in ("Motilal Oswal sees 17% upside in Infosys. Should you buy?",
                       "Stocks to buy today: Sharekhan's intraday picks"):

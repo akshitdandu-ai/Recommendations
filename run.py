@@ -8,9 +8,11 @@ from store import add_item, open_db
 def main():
     print("Collecting from Google News. The first run takes about 10 minutes.")
     db = open_db()
-    items, errors = collect(180)
+    done = {r[0] for r in db.execute("SELECT query FROM done")}
+    items, errors, finished = collect(180, done)
     for it in sorted(items, key=lambda x: x["date"]):
         add_item(db, it)
+    db.executemany("INSERT OR IGNORE INTO done VALUES(?)", [(q,) for q in finished])
     db.commit()
     today = dt.datetime.now(IST).date()
     n = lambda q: db.execute(q).fetchone()[0]
