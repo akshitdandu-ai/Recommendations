@@ -12,7 +12,21 @@ It refreshes once a day while running; "Refresh now" does it on demand. Press Ct
 
 `python3 rebuild.py` re-reads saved headlines after you edit `stocks.csv` or `brokers.csv`.
 
-Not built yet: the mutual fund column. "Price at call" shows "–" because it is not read yet.
+"Price at call" shows "–" because it is not read yet.
+
+## Mutual fund column
+Before the first run, install the three extra pieces:
+
+    pip3 install -r requirements.txt
+    python3 -m playwright install chromium
+
+On Windows, use `py -m pip install -r requirements.txt` and `py -m playwright install chromium`.
+
+SBI, Nippon India and Aditya Birla Sun Life are downloaded automatically. For the other seven,
+download the monthly equity portfolio spreadsheet in your browser and save it as
+`mf_files/<fund house>/<year-month>/`, for example `mf_files/HDFC/2026-11/`. Use these folder
+names: ICICI Prudential, HDFC, Kotak, UTI, Axis, Mirae, Tata. Save both the latest month and the
+one before, then press "Refresh now".
 
 ## What it reads
 Google News search results (headlines only), one request every 3 seconds. Article pages are not opened.

@@ -2,6 +2,7 @@
 import datetime as dt, html, threading, time, urllib.parse, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import mf
 from collect import collect, IST
 from store import DEFAULT_PATH, add_item, latest_calls, open_db, ranking
 
@@ -29,6 +30,7 @@ def refresh(db_path=DEFAULT_PATH):
             db.executemany("INSERT OR IGNORE INTO done VALUES(?)", [(q,) for q in finished])
             new = db.execute("SELECT count(*) FROM calls").fetchone()[0] - before
             record(db, len(items), new, "; ".join(errors[-3:]))
+            mf.update(db, lambda t: progress.update(text=t))
         except Exception as e:  # show the problem on the page instead of dying
             db.rollback()
             record(db, 0, 0, f"{type(e).__name__}: {e}")
@@ -102,6 +104,54 @@ def table(headers, rows, empty):
     return f"<div class='wide'><table><tr>{head}</tr>{body}</table></div>"
 
 
+def fund_cell(data, stock):
+    if not data:
+        return "–"
+    f = mf.for_stock(data, stock)
+    if not (f["held"] or f["cut"]):
+        return "none of the loaded houses"
+    houses = "house holds" if f["held"] == 1 else "houses hold"
+    return f"{f['held']} fund {houses} it, {f['added']} added, {f['cut']} cut"
+
+
+def month_name(month):
+    return dt.date.fromisoformat(month + "-01").strftime("%B %Y")
+
+
+def fund_note(data):
+    if not data:
+        return "Mutual funds: no portfolio files loaded yet."
+    return (f"Mutual fund data is for {month_name(data['month'])}; {len(data['now'])} of {len(mf.HOUSES)} "
+            f"fund houses loaded. Added/cut compares share numbers with {month_name(data['before'])}. "
+            "Equity schemes only; does not affect ranking.")
+
+
+def fund_table(db, name):
+    data = mf.holdings(db)
+    out = f"<h2>Mutual funds</h2><p class='note'>{E(fund_note(data))}</p>"
+    if not data:
+        return out
+    info = mf.for_stock(data, name)
+    if info["split"] != 1:
+        out += (f"<p class='note'>Looks like a bonus issue or split ({info['split']}×): earlier share "
+                "numbers are adjusted so it does not count as buying.</p>")
+    rows = []
+    for (house, scheme), s in sorted(info["schemes"].items(), key=lambda x: -x[1]["new_pct"]):
+        if house not in data["both"]:
+            change = "no earlier month"
+        elif not s["old"]:
+            change = "new holding"
+        elif not s["new"]:
+            change = "sold all"
+        else:
+            moved = (s["new"] - s["old"]) / s["old"] * 100
+            change = "no change" if abs(moved) < 0.05 else f"{'added' if moved > 0 else 'cut'} {abs(moved):.1f}% of shares"
+        points = f"{s['new_pct'] - s['old_pct']:+.2f}" if house in data["both"] else "–"
+        rows.append([E(house), E(scheme), f"{s['new_pct']:.2f}%", points, E(change)])
+    return out + table(["Fund house", "Scheme", "% of portfolio", "Change in % points", "Shares"], rows,
+                       "No loaded equity scheme holds this stock.")
+
+
 def status(db):
     last = db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 1").fetchone()
     worked = db.execute("SELECT max(finished) FROM runs WHERE headlines>0").fetchone()[0]
@@ -115,6 +165,11 @@ def status(db):
     out += f"<details><summary>Calls by news site ({len(sites)})</summary>" + table(
         ["Site (found through Google News)", "Calls", "Newest article"],
         [[E(s["site"]), s["n"], E(s["d"])] for s in sites], "No calls yet.") + "</details>"
+    db.executescript(mf.SCHEMA)
+    funds = db.execute("SELECT * FROM mf_status ORDER BY rowid").fetchall()
+    out += f"<details><summary>Fund house files</summary>" + table(
+        ["Fund house", "What loaded"], [[E(r["house"]), E(r["message"])] for r in sorted(funds, key=lambda r: r["house"])],
+        "Not loaded yet.") + "</details>"
     waiting = db.execute("SELECT count(*) FROM needs_checking").fetchone()[0]
     oldest = db.execute("SELECT min(date) FROM calls").fetchone()[0]
     return out + (f"<p><a href='/check'>Needs checking ({waiting})</a>: headlines that were unclear and "
@@ -134,15 +189,17 @@ def home(db, days, q, today):
     rows = ranking(db, days, today, include_no_buy=bool(q))
     if q:
         rows = [r for r in rows if q.lower() in (r["stock"] + " " + r["symbol"]).lower()]
+    funds = mf.holdings(db)
     link = lambda r: (f"<a href='/stock?{E(urllib.parse.urlencode({'name': r['stock'], 'days': days}))}'>"
                       f"{E(r['stock'])}</a>")
     body += table(
         ["Rank", "Stock", "Brokers saying Buy", "Hold / Sell", "Latest Buy call", "Oldest counted call",
          "Average Buy target", "Mutual funds"],
         [[r["rank"] or "–", link(r), r["Buy"], f"{r['Hold']} / {r['Sell']}", ago(r["latest_buy"], today),
-          ago(r["oldest_buy"], today), money(r["average_target"]), "not built yet"] for r in rows],
+          ago(r["oldest_buy"], today), money(r["average_target"]), E(fund_cell(funds, r["stock"]))] for r in rows],
         "No calls found for this period or search.")
     body += "<p class='note'>Ages are counted from the article date, which can be later than the broker's call.</p>"
+    body += f"<p class='note'>{E(fund_note(funds))}</p>"
     return page("Most-recommended stocks", body + status(db))
 
 
@@ -164,7 +221,7 @@ def stock_page(db, name, days, today):
             f"<p class='note'>Calls in the last {days} days.</p>")
     body += table(["Broker", "Rating", "Target", "Price at call", "Date", "Age", "Counted", "Articles"],
                   rows, "No calls in this period.")
-    return page(name, body)
+    return page(name, body + fund_table(db, name))
 
 
 def check_page(db):
