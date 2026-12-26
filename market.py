@@ -29,6 +29,21 @@ def text(fragment):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", fragment)).split())
 
 
+def plain(name):
+    """A company name without "Ltd", "(India)" or punctuation, for exact comparison."""
+    name = re.sub(r"\(.*?\)|\b(ltd|limited|the)\b", " ", name.lower().replace("&", " and "))
+    return re.sub(r"[^a-z0-9]", "", name)
+
+
+def find_symbol(stock, body):
+    """The symbol whose company name is exactly this stock's; a near match is not used."""
+    for hit in json.loads(body):
+        m = re.match(r"/company/([^/]+)/", hit.get("url", ""))
+        if m and plain(hit["name"]) == plain(stock):
+            return m.group(1)
+    return ""
+
+
 def number(value):
     try:
         return float(str(value).replace(",", "").replace("%", "").strip())
@@ -96,7 +111,7 @@ def wanted(db, today):
     since = (today - dt.timedelta(days=180)).isoformat()
     rows = db.execute("SELECT stock FROM calls WHERE rating='Buy' AND date>=? GROUP BY stock "
                       "ORDER BY count(DISTINCT broker) DESC, max(date) DESC", (since,))
-    return [(r[0], symbols[r[0]]) for r in rows if symbols.get(r[0])]
+    return [(r[0], symbols.get(r[0], "")) for r in rows]   # "" is looked up on the site
 
 
 def update(db, log=print, today=None, limit=None):
@@ -114,6 +129,11 @@ def update(db, log=print, today=None, limit=None):
         checked = row[2] if row else None
         try:
             if not page or (today - dt.date.fromisoformat(checked)).days >= PAGE_DAYS:
+                symbol = symbol or find_symbol(stock, fetch(
+                    f"{SITE}/api/company/search/?q={urllib.parse.quote(stock)}", pauses))
+                if not symbol:
+                    failed.append(stock)
+                    continue
                 page = read_page(fetch(f"{SITE}/company/{urllib.parse.quote(symbol)}/", pauses))
                 checked = today.isoformat()
             if not page["id"]:

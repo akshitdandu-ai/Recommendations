@@ -13,6 +13,11 @@ class MarketTest(unittest.TestCase):
         self.assertEqual((got["id"], got["high"], got["low"]), ("7", 1006, 669))
         self.assertEqual((got["fii"], got["fii_change"], got["quarter"]), (39.39, -2.43, "Sep 2026"))
 
+    def test_symbol_needs_the_exact_name(self):
+        body = json.dumps([{"name": "Dixon Technologies (India) Ltd", "url": "/company/DIXON/consolidated/"}])
+        self.assertEqual(market.find_symbol("Dixon Technologies", body), "DIXON")
+        self.assertEqual(market.find_symbol("Dixon", body), "")
+
     def test_chart(self):
         days = [f"2026-12-{d:02}" for d in (7, 8, 9, 10, 11, 14, 15, 16, 17, 18)]
         body = json.dumps({"datasets": [
