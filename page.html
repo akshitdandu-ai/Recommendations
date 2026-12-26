@@ -53,6 +53,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:20px;padding-top:14px;padding-botto
   <p id="status" class="card" role="status"></p>
   <p id="made" class="muted small" style="margin:20px 0 12px">Loading…</p>
   <div class="card flush" id="out"></div>
+  <section class="card" id="sources" style="margin-top:20px"></section>
 </main>
 <footer><div class="wrap"><strong>Counts of published broker calls, not investment advice.</strong></div></footer>
 <script>
@@ -112,6 +113,21 @@ function view(){
     el('p',D.fundNote,{className:'head muted small'}));
 }
 $('out').style.scrollMarginTop='100px';
+function sources(){
+  const count=new Map();
+  for(const c of D.calls)for(const l of c[6]){const n=l[0]||'Unnamed site';count.set(n,(count.get(n)||0)+1)}
+  const sites=[...count].sort((a,b)=>b[1]-a[1]);
+  const pages={'SBI':'https://www.sbimf.com/portfolios','HDFC':'https://www.hdfcfund.com/statutory-disclosure/portfolio/monthly-portfolio',
+    'Nippon India':'https://mf.nipponindiaim.com/investor-service/downloads/factsheet-portfolio-and-other-disclosures',
+    'Aditya Birla Sun Life':'https://mutualfund.adityabirlacapital.com/forms-and-downloads/portfolio',
+    'UTI':'https://www.utimf.com/downloads/consolidate-all-portfolio-disclosure','Mirae':'https://www.miraeassetmf.co.in/downloads/portfolio'};
+  const houses=[...new Set(Object.values(D.funds).flatMap(f=>f[3].map(s=>s[0])))];
+  $('sources').replaceChildren(el('h2','Data sources'),
+    el('p',['Broker calls: headlines found through ',link('Google News','https://news.google.com/'),'. Only the facts in each headline are kept, with a link to the article.'],{style:'margin-top:8px'}),
+    el('details',[el('summary',`${sites.length} news sites the calls came from (number of articles)`,{className:'gold',style:'cursor:pointer;margin-top:8px'}),
+      el('p',sites.map(([n,k])=>`${n} (${k})`).join(' · '),{className:'muted small',style:'margin-top:8px'})]),
+    el('p',['Mutual funds: monthly portfolio files published by ',...houses.flatMap((h,i)=>[i?', ':'',pages[h]?link(h,pages[h]):h]),'.'],{style:'margin-top:12px'}));
+}
 $('refresh').onclick=async()=>{
   const say=(...x)=>$('status').replaceChildren(...x), button=$('refresh'); button.disabled=true; say('Starting…');
   try{const a=await (await fetch('/api/refresh',{method:'POST'})).json();
@@ -123,6 +139,6 @@ $('refresh').onclick=async()=>{
   button.disabled=false};
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;
   $('made').textContent=`Updated ${d.made?d.made.replace('T',' ').slice(0,16)+' IST':'never'}. Updates each morning.${d.error?' The last update reported: '+d.error+'.':''} Headlines from Google News; ages are from the article date.`;
-  $('days').onchange=view;$('q').oninput=()=>{open=null;view()};view()
+  $('days').onchange=view;$('q').oninput=()=>{open=null;view()};view();sources()
 }).catch(()=>{$('made').textContent='Could not load the data.'});
 </script></body></html>
