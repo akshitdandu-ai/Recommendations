@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: "23 1 * * *"   # 6:53 am India time
   workflow_dispatch:
+  push:
+    paths: [".github/run-now"]   # change this file to run it straight away
 permissions:
   contents: write
 concurrency: daily-update
