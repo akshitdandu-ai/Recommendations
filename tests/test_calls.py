@@ -42,6 +42,12 @@ class Calls(unittest.TestCase):
         self.assertEqual(stocks("Buy Motherson Widgets; target of Rs 45: Motilal Oswal"), [])
         self.assertEqual(stocks("Nomura upgrades Chalet Hotels to 'Buy', raises targets for Indian Hotels"), ["Chalet Hotels"])
         self.assertEqual(stocks("GAIL downgrade: JPMorgan sees no reason to 'Sell'"), [])
+        for title in ("HFCL shares jump ahead of Reliance Jio IPO; Nuvama says buy rating",
+                      "JM Financial upgrades Oil & Gas to overweight, says ONGC not pricing in crude",
+                      "Swiggy shares downgraded by CLSA; 70% analysts still say 'buy'",
+                      "Buzzing Stocks: Welspun up as Jefferies initiates Buy; Inox Wind gains",
+                      "Jio Platforms: Seven of eight brokerages initiate 'Buy'. Why is UBS sitting out?"):
+            self.assertEqual(stocks(title), [], title)
         self.assertEqual(stocks("IndiGo: Why Jefferies, Motilal, Nuvama retain 'Buy' call"), [])
 
     def test_no_guessing(self):

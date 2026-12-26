@@ -1,5 +1,5 @@
 """SQLite storage, duplicate removal and ranking."""
-import datetime as dt, sqlite3
+import datetime as dt, os, sqlite3
 
 from extract import parse
 
@@ -12,14 +12,18 @@ CREATE TABLE IF NOT EXISTS needs_checking(link TEXT PRIMARY KEY, headline TEXT, 
   date TEXT, reason TEXT);
 """
 CREATE_DONE = "CREATE TABLE IF NOT EXISTS done(query TEXT PRIMARY KEY)"
+CREATE_RUNS = ("CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, finished TEXT, "
+               "headlines INTEGER, new_calls INTEGER, error TEXT)")
+DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calls.db")
 SAME_CALL_DAYS = 7
 
 
-def open_db(path="calls.db"):
+def open_db(path=DEFAULT_PATH):
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
     db.execute(CREATE_DONE)
+    db.execute(CREATE_RUNS)
     return db
 
 
@@ -54,18 +58,31 @@ def add_item(db, item):
                    (item["link"], call_id, item["site"], item["title"], item["date"]))
 
 
-def ranking(db, days, today):
-    """One vote per broker (its latest call). Most Buy brokers first, then most recent Buy."""
+def latest_calls(db, days, today):
+    """The latest call of each broker on each stock, within the period."""
     since = (today - dt.timedelta(days=days)).isoformat()
     latest = {}
-    for c in db.execute("SELECT * FROM calls WHERE date>=? ORDER BY date, id", (since,)):
+    for c in db.execute("SELECT * FROM calls WHERE date>=? AND date<=? ORDER BY date, id",
+                        (since, today.isoformat())):
         latest[(c["stock"], c["broker"])] = c
+    return latest
+
+
+def ranking(db, days, today, include_no_buy=False):
+    """One vote per broker (its latest call). Most Buy brokers first, then most recent Buy."""
     rows = {}
-    for (stock, _), c in latest.items():
-        r = rows.setdefault(stock, {"stock": stock, "Buy": 0, "Hold": 0, "Sell": 0, "latest_buy": ""})
+    for (stock, _), c in latest_calls(db, days, today).items():
+        r = rows.setdefault(stock, {"stock": stock, "symbol": c["symbol"], "Buy": 0, "Hold": 0,
+                                    "Sell": 0, "latest_buy": "", "oldest_buy": "", "targets": []})
         r[c["rating"]] += 1
         if c["rating"] == "Buy":
             r["latest_buy"] = max(r["latest_buy"], c["date"])
-    out = [r for r in rows.values() if r["Buy"]]
+            r["oldest_buy"] = min(r["oldest_buy"] or c["date"], c["date"])
+            if c["target"]:
+                r["targets"].append(c["target"])
+    out = [r for r in rows.values() if r["Buy"] or include_no_buy]
     out.sort(key=lambda r: (r["Buy"], r["latest_buy"]), reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i if r["Buy"] else None
+        r["average_target"] = sum(r["targets"]) / len(r["targets"]) if r["targets"] else None
     return out

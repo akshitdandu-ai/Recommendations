@@ -122,7 +122,9 @@ REPORT = re.compile(r"^(?:Buy|Accumulate|Sell|Reduce|Hold|Neutral|Add)\s+(?P<nam
                     r"(?:\s*[;:]\s*(?:for )?target|\s+for\s+(?:the )?target)", re.I)
 UPGRADE = re.compile(r"\b(?:upgrade[sd]?|downgrade[sd]?)\b(?P<who>[^;:|,]*?)\bto\b", re.I)
 UNCLEAR = re.compile(r"\bno reason to\b|\bnot (?:a )?(?:buy|sell)\b|\bdrops\b|"
-                     r"\b(?:upgrade[sd]?|downgrade[sd]?) India\b", re.I)
+                     r"\b(?:upgrade[sd]?|downgrade[sd]?) (?:India|Oil & Gas|\w+ sector)\b|"
+                     r"% (?:of )?analysts|\bsitting out\b|\bof \w+ brokerages\b|^(?:Buzzing Stocks|Price Action|Stocks in news)\b|"
+                     r"\bahead of [\w ]+ IPO\b", re.I)
 FOREIGN = re.compile(r"\$\s?\d|€|£|\(\w+\.US\)")
 
 
